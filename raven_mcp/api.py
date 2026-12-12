@@ -24,6 +24,26 @@ NOT_SIGNED_IN = (
     "Not signed in to Raven. Call raven_sign_in: it gives a link and a code to approve "
     "in the Raven app."
 )
+# Over HTTP the assistant holds the sign-in (OAuth) and renews it itself, so
+# there is no tool to call: the person reconnects in the assistant.
+CONNECTION_EXPIRED = (
+    "The connection to Raven has expired. Tell the user to reconnect Raven in their "
+    "assistant, then try again."
+)
+
+
+def new_client(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        base_url=settings.api_url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+        timeout=settings.timeout_seconds,
+        transport=transport,
+    )
 
 
 class RavenApiError(RuntimeError):
@@ -35,24 +55,27 @@ class RavenApiError(RuntimeError):
 
 
 class RavenApi:
-    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+        client: httpx.AsyncClient | None = None,
+    ):
+        """`client`: a connection pool owned by the caller. The HTTP server passes
+        one pool to a new RavenApi per request; the token is sent with each
+        request and is never kept on the client, so sharing the pool shares no
+        account."""
         self._settings = settings
         self._access = settings.access_token
         self._refresh = settings.refresh_token
         self._refresh_lock = asyncio.Lock()
         self._pending: dict[str, Any] | None = None  # a sign-in waiting for approval
-        self._client = httpx.AsyncClient(
-            base_url=settings.api_url,
-            headers={
-                "Accept": "application/json",
-                "User-Agent": USER_AGENT,
-            },
-            timeout=settings.timeout_seconds,
-            transport=transport,
-        )
+        self._owns_client = client is None
+        self._client = client or new_client(settings, transport)
 
     async def aclose(self) -> None:
-        await self._client.aclose()
+        if self._owns_client:
+            await self._client.aclose()
 
     # ── Transport ────────────────────────────────────────────────────────────
 
@@ -199,7 +222,7 @@ class RavenApi:
     ) -> Any:
         clean = {k: v for k, v in (params or {}).items() if v is not None}
         if not self._access:
-            raise RavenApiError(401, NOT_SIGNED_IN)
+            raise RavenApiError(401, CONNECTION_EXPIRED if self._settings.hosted else NOT_SIGNED_IN)
         used = self._access
         try:
             resp = await self._send(method, path, clean, json)
@@ -207,6 +230,8 @@ class RavenApi:
                 resp = await self._send(method, path, clean, json)
         except httpx.HTTPError as exc:
             raise RavenApiError(0, f"Could not reach the Raven API: {exc.__class__.__name__}") from exc
+        if resp.status_code == 401 and self._settings.hosted:
+            raise RavenApiError(401, CONNECTION_EXPIRED)
         if resp.status_code == 401:
             raise RavenApiError(
                 401, "Raven no longer accepts the saved sign-in. Call raven_sign_in to sign in again."

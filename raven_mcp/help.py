@@ -63,22 +63,42 @@ TOPICS: dict[str, tuple[str, str]] = {
     ),
 }
 
+# Over HTTP there is no raven_sign_in tool: the assistant connects through OAuth.
+# These replace the topics above that name it.
+HOSTED_TOPICS: dict[str, tuple[str, str]] = {
+    "sign-in": (
+        "Signing in",
+        ("The user connects Raven in their assistant's settings and approves the "
+        "request on the Raven sign-in page. The assistant keeps the connection and "
+        "renews it. No password is ever typed into the assistant or this connector.\n"
+        "To disconnect, the user removes Raven in their assistant's settings. Signing "
+        "out everywhere in the Raven app closes the connection as well."),
+    ),
+    "errors": (
+        "Errors",
+        ("The connection to Raven has expired: tell the user to reconnect Raven in "
+        "their assistant's settings. There is no tool that signs in.\n"
+        + TOPICS["errors"][1].split("\n", 1)[1]),
+    ),
+}
 
-def help_text(topic: str | None = None) -> str:
+
+def help_text(topic: str | None = None, hosted: bool = False) -> str:
+    topics = {**TOPICS, **HOSTED_TOPICS} if hosted else TOPICS
     if not topic:
         lines = ["Raven connector guide. Call raven_help with one of these topics:"]
-        lines += [f"- {key}: {title}" for key, (title, _) in TOPICS.items()]
+        lines += [f"- {key}: {title}" for key, (title, _) in topics.items()]
         return "\n".join(lines)
     words = topic.lower().split()
-    if topic.lower() in TOPICS:
-        title, body = TOPICS[topic.lower()]
+    if topic.lower() in topics:
+        title, body = topics[topic.lower()]
         return f"{title}\n\n{body}"
     scored = [
         (sum(w in (key + " " + title + " " + body).lower() for w in words), key)
-        for key, (title, body) in TOPICS.items()
+        for key, (title, body) in topics.items()
     ]
     best = max(scored)
     if best[0] == 0:
-        return help_text(None)
-    title, body = TOPICS[best[1]]
+        return help_text(None, hosted)
+    title, body = topics[best[1]]
     return f"{title}\n\n{body}"

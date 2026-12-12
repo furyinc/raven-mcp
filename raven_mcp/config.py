@@ -27,18 +27,22 @@ class ConfigError(RuntimeError):
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
-def check_api_url(url: str) -> str:
+def check_api_url(url: str, internal_hosts: tuple[str, ...] = ()) -> str:
     """The address the sign-in and every request go to.
 
     HTTPS only, because a bearer token travels with each request. Plain HTTP is
     accepted for this computer alone, for development against a local backend.
+
+    `internal_hosts` is for the hosted HTTP server only: it reaches the API by a
+    container name on a private network, where there is no TLS to speak. Those
+    names are listed by the operator; stdio never passes any.
     """
     url = url.strip().rstrip("/")
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     if parts.scheme == "https" and host:
         return url
-    if parts.scheme == "http" and host in _LOCAL_HOSTS:
+    if parts.scheme == "http" and (host in _LOCAL_HOSTS or host in internal_hosts):
         return url
     raise ConfigError(
         f"Refusing the Raven address {url!r}: it must start with https:// "
@@ -134,6 +138,9 @@ class Settings:
     refresh_token: str | None = None
     store: SessionStore | None = None
     timeout_seconds: float = 15.0
+    # Served over HTTP: the token is the caller's OAuth token, renewed by their
+    # assistant. Nothing is saved or renewed here.
+    hosted: bool = False
 
     @property
     def signed_in(self) -> bool:
