@@ -4,10 +4,22 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant (Clau
 Claude Code, any MCP client) help with a Raven user's own plan: profile, tasks, projects,
 and task offers between friends.
 
-Status: **v0.5.2**, local, stdio transport. Sign-in is approved in the Raven app by a code;
-no password is typed into the assistant or this program.
+Status: **v0.6.0**. Sign-in is approved in the Raven app by a code; no password is typed
+into the assistant or this program.
 
-## Install
+## Use the hosted address (nothing to install)
+
+Add this address to your assistant as a remote MCP server:
+
+```
+https://raven.uz/mcp
+```
+
+The assistant opens a page with a code; approve the code in the Raven app. Instructions for
+each assistant are on the page at that address. Everything below is for running the same
+tools on your own computer instead.
+
+## Install locally
 
 Python 3.12 or newer is required. The address below is this repository's.
 
@@ -161,8 +173,11 @@ that reuses services and the database directly. Every rule already lives in the 
 (suspended accounts, ownership, friendships and blocks, rate limits), so the assistant gets
 exactly the rights the apps get. No DB, Redis or Celery credentials in this process.
 
-**Transport.** `stdio` now. A hosted address (Streamable HTTP with OAuth 2.1, so a user adds
-one URL and installs nothing) is the next step and reuses the scoped `mcp` session.
+**Transport.** `stdio` for the local program. `raven-mcp serve-http` serves the same tools
+over Streamable HTTP for the hosted address: stateless, one JSON answer per request, and no
+credential of its own. Each request carries its caller's OAuth access token, which is checked
+against the API and used for that request only. The OAuth server is Raven's API, not this
+program (see `raven_mcp/hosted.py` for the settings).
 
 **Sync.** The desktop app is local-first and pulls changes from `/sync`; a task created
 through the REST API shows up on its next pull.
@@ -175,6 +190,7 @@ raven_mcp/cli.py      login / status / logout
 raven_mcp/help.py     the guide raven_help answers from
 raven_mcp/api.py      httpx client for /api/v1, renews the token, readable errors
 raven_mcp/server.py   MCPServer + tool definitions (mcp SDK 2.x)
+raven_mcp/hosted.py   the same tools over HTTP, for the hosted address
 raven_mcp/__main__.py entry point
 tests/                in-process MCP client against a mocked API
 ```
