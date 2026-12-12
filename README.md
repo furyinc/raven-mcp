@@ -14,13 +14,13 @@ Python 3.12 or newer is required. The address below is this repository's.
 With [pipx](https://pipx.pypa.io) (the program is installed for your account only):
 
 ```bash
-pipx install git+https://github.com/OWNER/raven-mcp
+pipx install git+https://github.com/furyinc/raven-mcp
 ```
 
 Or without installing, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from git+https://github.com/OWNER/raven-mcp raven-mcp
+uvx --from git+https://github.com/furyinc/raven-mcp raven-mcp
 ```
 
 Then add it to the assistant.
@@ -182,7 +182,7 @@ tests/                in-process MCP client against a mocked API
 ## Development
 
 ```bash
-git clone https://github.com/OWNER/raven-mcp && cd raven-mcp
+git clone https://github.com/furyinc/raven-mcp && cd raven-mcp
 python -m venv .venv && .venv/bin/pip install -e '.[dev]'    # Windows: .venv\Scripts\...
 .venv/bin/pytest
 ```
