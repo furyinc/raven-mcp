@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Secrets and sign-in state: never commit
+.env
+.env.*
+session.json
+*session*.json
+sessions/
+*.token
+
+# Local leftovers
+_backup-*/
+*.zip
